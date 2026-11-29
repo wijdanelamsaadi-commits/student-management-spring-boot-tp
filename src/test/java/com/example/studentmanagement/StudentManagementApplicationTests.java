@@ -1,6 +1,6 @@
 package com.example.studentmanagement;
 
-import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -16,6 +16,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -23,6 +25,9 @@ class StudentManagementApplicationTests {
 
 	@Autowired
 	private MockMvc mockMvc;
+
+	@Autowired
+	private ObjectMapper objectMapper;
 
 	@Test
 	void contextLoads() {
@@ -40,18 +45,20 @@ class StudentManagementApplicationTests {
 				}
 				""";
 
-		mockMvc.perform(post("/api/students")
+		byte[] response = mockMvc.perform(post("/api/students")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(createStudentJson))
 				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.id").value(1))
-				.andExpect(jsonPath("$.firstName").value("Sara"));
+				.andExpect(jsonPath("$.id").isNumber())
+				.andExpect(jsonPath("$.firstName").value("Sara"))
+				.andReturn().getResponse().getContentAsByteArray();
+		long studentId = objectMapper.readTree(response).get("id").asLong();
 
 		mockMvc.perform(get("/api/students"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$", hasSize(1)));
+				.andExpect(jsonPath("$[*].email", hasItem("sara.alaoui@example.com")));
 
-		mockMvc.perform(get("/api/students/1"))
+		mockMvc.perform(get("/api/students/{id}", studentId))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.email").value("sara.alaoui@example.com"));
 
@@ -65,17 +72,25 @@ class StudentManagementApplicationTests {
 				}
 				""";
 
-		mockMvc.perform(put("/api/students/1")
+		mockMvc.perform(put("/api/students/{id}", studentId)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(updateStudentJson))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.lastName").value("El Mansouri"))
 				.andExpect(jsonPath("$.department").value("Data Science"));
 
-		mockMvc.perform(delete("/api/students/1"))
+		mockMvc.perform(delete("/api/students/{id}", studentId))
 				.andExpect(status().isNoContent());
 
-		mockMvc.perform(get("/api/students/1"))
+		mockMvc.perform(get("/api/students/{id}", studentId))
+				.andExpect(status().isNotFound());
+
+		mockMvc.perform(put("/api/students/{id}", studentId)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(updateStudentJson))
+				.andExpect(status().isNotFound());
+
+		mockMvc.perform(delete("/api/students/{id}", studentId))
 				.andExpect(status().isNotFound());
 	}
 }
