@@ -1,5 +1,6 @@
 package com.example.studentmanagement;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -15,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -45,14 +47,15 @@ class StudentManagementApplicationTests {
 				}
 				""";
 
-		byte[] response = mockMvc.perform(post("/api/students")
+		MockHttpServletResponse response = mockMvc.perform(post("/api/students")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(createStudentJson))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.id").isNumber())
 				.andExpect(jsonPath("$.firstName").value("Sara"))
-				.andReturn().getResponse().getContentAsByteArray();
-		long studentId = objectMapper.readTree(response).get("id").asLong();
+				.andReturn().getResponse();
+		long studentId = objectMapper.readTree(response.getContentAsByteArray()).get("id").asLong();
+		assertThat(response.getHeader("Location")).endsWith("/api/students/" + studentId);
 
 		mockMvc.perform(get("/api/students"))
 				.andExpect(status().isOk())
